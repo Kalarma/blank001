@@ -6,7 +6,16 @@ import type { ScheduleEntry } from "@/lib/types";
 const CACHE_KEY = "mes-horaires:cache-v1";
 const AUTO_REFRESH_MS = 5 * 60 * 1000; // vérifie toutes les 5 minutes si l'app reste ouverte
 
-type ApiSuccess = { entries: ScheduleEntry[]; fetchedAt: string };
+type CalendarSyncStatus =
+  | { status: "disabled" }
+  | { status: "ok"; created: number; updated: number; deleted: number }
+  | { status: "error"; message: string };
+
+type ApiSuccess = {
+  entries: ScheduleEntry[];
+  fetchedAt: string;
+  calendarSync?: CalendarSyncStatus;
+};
 type ApiError = { error: string; message: string; detail?: string };
 
 type CacheShape = ApiSuccess;
@@ -54,6 +63,9 @@ function groupByDate(entries: ScheduleEntry[]): [string, ScheduleEntry[]][] {
 export default function Home() {
   const [entries, setEntries] = useState<ScheduleEntry[] | null>(null);
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
+  const [calendarSync, setCalendarSync] = useState<CalendarSyncStatus | null>(
+    null
+  );
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -70,6 +82,7 @@ export default function Home() {
         const success = data as ApiSuccess;
         setEntries(success.entries);
         setFetchedAt(success.fetchedAt);
+        setCalendarSync(success.calendarSync ?? null);
         setError(null);
         try {
           localStorage.setItem(CACHE_KEY, JSON.stringify(success));
@@ -98,6 +111,7 @@ export default function Home() {
           const cached = JSON.parse(raw) as CacheShape;
           setEntries(cached.entries);
           setFetchedAt(cached.fetchedAt);
+          setCalendarSync(cached.calendarSync ?? null);
         }
       } catch {
         // pas de cache valide
@@ -157,6 +171,12 @@ export default function Home() {
           <RefreshIcon spinning={loading} />
         </button>
       </header>
+
+      {calendarSync && (
+        <div className="mb-6">
+          <CalendarSyncBadge status={calendarSync} />
+        </div>
+      )}
 
       {error && (
         <div className="mb-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
@@ -235,6 +255,32 @@ function TodayCard({ entry }: { entry: ScheduleEntry }) {
       <p className="text-3xl font-semibold tracking-tight text-white">
         {timeRange(entry)}
       </p>
+    </div>
+  );
+}
+
+function CalendarSyncBadge({ status }: { status: CalendarSyncStatus }) {
+  if (status.status === "disabled") {
+    return (
+      <a
+        href="/api/google/auth"
+        className="flex items-center justify-between rounded-2xl bg-slate-900 border border-slate-800 px-4 py-3 text-sm text-slate-300 active:bg-slate-800 transition-colors"
+      >
+        <span>Connecter Google Agenda</span>
+        <span className="text-slate-500">→</span>
+      </a>
+    );
+  }
+  if (status.status === "error") {
+    return (
+      <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+        Échec de synchronisation Google Agenda : {status.message}
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-2xl bg-slate-900 border border-slate-800 px-4 py-3 text-sm text-slate-400">
+      Synchronisé avec Google Agenda
     </div>
   );
 }

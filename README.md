@@ -54,6 +54,58 @@ variables d'environnement (voir `.env.example`) : `NOTION_PROP_DATE`,
 L'app s'ouvre alors en plein écran comme une vraie application, avec sa
 propre icône.
 
+## 6. (Optionnel) Synchroniser automatiquement avec Google Agenda
+
+À chaque vérification (ouverture de l'app, toutes les 5 min, bouton
+rafraîchir), l'app peut aussi créer/mettre à jour/supprimer automatiquement
+les événements correspondants dans ton Google Agenda pour qu'il reflète
+toujours exactement Notion. Ça demande de créer un petit projet Google Cloud
+gratuit (une fois) :
+
+1. Va sur https://console.cloud.google.com/, crée un nouveau projet (nom
+   libre, ex: "Mes Horaires").
+2. **APIs & Services > Library** : cherche **Google Calendar API** et
+   active-la.
+3. **APIs & Services > OAuth consent screen** :
+   - Type d'utilisateur : **External**.
+   - Renseigne le nom de l'app, ton email de support et ton email de contact
+     développeur (les seuls champs obligatoires).
+   - Sur l'écran des scopes, tu peux passer sans en ajouter (l'app le
+     demandera directement lors de la connexion).
+   - Une fois créé, mets le statut de publication sur **In production**
+     (bouton "Publish app"). C'est important : sans ça, l'autorisation
+     expire au bout de 7 jours. Comme l'app n'est utilisée que par toi,
+     pas besoin de passer par la vérification Google — tu verras un écran
+     "Google n'a pas vérifié cette application" lors de la connexion,
+     c'est normal, clique sur **Paramètres avancés > Accéder à Mes Horaires
+     (non sécurisé)**.
+4. **APIs & Services > Credentials > Create Credentials > OAuth client ID** :
+   - Type d'application : **Web application**.
+   - Dans **Authorized redirect URIs**, ajoute :
+     `https://TON-DOMAINE.vercel.app/api/google/callback`
+     (remplace par ton vrai domaine Vercel), et si tu testes en local :
+     `http://localhost:3000/api/google/callback`.
+   - Crée, puis copie le **Client ID** et le **Client Secret**.
+5. Sur Vercel, ajoute les variables d'environnement `GOOGLE_CLIENT_ID` et
+   `GOOGLE_CLIENT_SECRET` avec ces valeurs, puis redéploie.
+6. Ouvre `https://TON-DOMAINE.vercel.app/api/google/auth` dans ton
+   navigateur, connecte-toi avec le compte Google dont tu veux utiliser
+   l'agenda, accepte l'accès. La page finale affiche un **refresh token** :
+   copie-le dans la variable d'environnement `GOOGLE_REFRESH_TOKEN` sur
+   Vercel, puis redéploie une dernière fois.
+
+C'est tout : à partir de là, chaque vérification des horaires pousse aussi
+les événements dans ton agenda principal (modifiable via
+`GOOGLE_CALENDAR_ID` si tu préfères un agenda dédié). Les événements créés
+par l'app sont marqués discrètement pour que la synchronisation puisse les
+retrouver et les supprimer proprement s'ils disparaissent de Notion — les
+autres événements de ton agenda ne sont jamais touchés.
+
+Par défaut les événements sont créés dans le fuseau `Europe/Paris`
+(modifiable via `GOOGLE_CALENDAR_TIMEZONE`). Si Notion ne précise qu'une
+heure de début ou de fin, l'app suppose un quart de 8h ; si aucune heure
+n'est précisée, l'événement est créé en "journée entière".
+
 ## Fonctionnement
 
 - Au lancement, l'app vérifie immédiatement tes horaires sur Notion.
@@ -62,6 +114,8 @@ propre icône.
 - Un bouton de rafraîchissement manuel est disponible en haut à droite.
 - Les derniers horaires connus restent affichés hors connexion (mise en
   cache locale sur le téléphone).
+- Si Google Agenda est configuré, chaque vérification synchronise aussi
+  l'agenda ; sinon un bouton "Connecter Google Agenda" s'affiche dans l'app.
 
 ## Développement local
 
